@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { exportColorListCsv, exportGridPng, resolveExportScale } from '../core/exporter'
-import { exportPatternPdf, planPdfTiles } from '../core/pdf'
+import { exportPatternPdf, planPdfLegend, planPdfTiles } from '../core/pdf'
 import type { GridRenderOptions } from '../core/grid'
 import type { MatchStats } from '../core/matcher'
 import type { Palette } from '../types'
@@ -72,6 +72,18 @@ const pdfPlan = computed(() =>
     showCoordinates: props.gridOptions.showCoordinates,
   }),
 )
+
+// 清单优先接在末页图纸下方（0 续页），放不下时才多出续页
+const pdfLegend = computed(() =>
+  planPdfLegend(props.stats.length, pdfPlan.value, { includeLegend: pdfIncludeLegend.value }),
+)
+
+const pdfPageSummary = computed(() => {
+  const grid = pdfPlan.value.pageCount
+  const legend = pdfLegend.value.continuationPages
+  if (legend > 0) return `${grid + legend} 页（${grid} 页图纸 + ${legend} 页清单）`
+  return `${grid} 页${pdfIncludeLegend.value ? '（清单与末页同页）' : ''}`
+})
 
 async function onExportPdf() {
   pdfBusy.value = true
@@ -208,7 +220,7 @@ const maxScale = () =>
         附带用色清单（接在图纸后）
       </label>
       <p class="text-xs text-slate-400">
-        约 {{ pdfPlan.pageCount }} 页图纸 · 每页 {{ pdfPlan.colsPerPage }}×{{ pdfPlan.rowsPerPage }} 颗 · {{ pdfPlan.orientation === 'portrait' ? '纵向' : '横向' }}
+        约 {{ pdfPageSummary }} · 每页 {{ pdfPlan.colsPerPage }}×{{ pdfPlan.rowsPerPage }} 颗 · {{ pdfPlan.orientation === 'portrait' ? '纵向' : '横向' }}
       </p>
       <button
         type="button"
