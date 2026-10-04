@@ -45,6 +45,9 @@ function mockContext() {
     stroke() {
       calls.push({ op: 'stroke', args: [], fillStyle: this.fillStyle, font: this.font })
     },
+    setLineDash(...args) {
+      calls.push({ op: 'setLineDash', args, fillStyle: this.fillStyle, font: this.font })
+    },
     fillText(...args) {
       calls.push({ op: 'fillText', args, fillStyle: this.fillStyle, font: this.font })
     },
@@ -155,6 +158,29 @@ describe('renderGrid', () => {
     // 网格线 + 粗线 + 外框，至少 3 次 stroke 类调用
     expect(calls.filter((c) => c.op === 'stroke')).toHaveLength(2)
     expect(calls.filter((c) => c.op === 'strokeRect')).toHaveLength(1)
+  })
+
+  it('majorEvery=10 时在第 5 格画虚线中线', () => {
+    const big: BeadGrid = { width: 10, height: 10, cells: new Array(100).fill(null) }
+    const { ctx, calls } = mockContext()
+    renderGrid(ctx, big, MARD_221, { cellSize: 20, majorEvery: 10, majorMidLine: true })
+    // 开启了虚线（setLineDash 设置 + 复位）
+    expect(calls.filter((c) => c.op === 'setLineDash').length).toBeGreaterThanOrEqual(2)
+    // 中线位于第 5 格：ruler 20 + 5 * 20 = 120
+    const midMoves = calls.filter((c) => c.op === 'moveTo' && c.args[0] === 120)
+    expect(midMoves.length).toBeGreaterThan(0)
+  })
+
+  it('关闭中线或奇数间隔时不画虚线', () => {
+    const big: BeadGrid = { width: 10, height: 10, cells: new Array(100).fill(null) }
+    const off = mockContext()
+    renderGrid(off.ctx, big, MARD_221, { majorEvery: 10, majorMidLine: false })
+    expect(off.calls.some((c) => c.op === 'setLineDash')).toBe(false)
+    expect(off.calls.some((c) => c.op === 'moveTo' && c.args[0] === 120)).toBe(false)
+
+    const odd = mockContext()
+    renderGrid(odd.ctx, big, MARD_221, { majorEvery: 5, majorMidLine: true })
+    expect(odd.calls.some((c) => c.op === 'setLineDash')).toBe(false)
   })
 
   it('视口分片：只画子区域，坐标按全局编号', () => {

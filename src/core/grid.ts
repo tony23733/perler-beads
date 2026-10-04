@@ -15,6 +15,8 @@ export interface GridRenderOptions {
   showCoordinates: boolean
   /** 每隔多少格画粗线（底板参考）；0 表示不画 */
   majorEvery: number
+  /** 在粗线间隔的中间（每半个间隔）画虚线，帮忙数格子；间隔为偶数时生效 */
+  majorMidLine: boolean
   background: string
 }
 
@@ -24,6 +26,7 @@ export const DEFAULT_GRID_OPTIONS: GridRenderOptions = {
   showGrid: true,
   showCoordinates: true,
   majorEvery: 10,
+  majorMidLine: true,
   background: '#ffffff',
 }
 
@@ -42,6 +45,8 @@ export interface Grid2DContext {
   lineTo(x: number, y: number): void
   stroke(): void
   fillText(text: string, x: number, y: number): void
+  /** 设置虚线样式（可选，仅 Canvas 上下文实现） */
+  setLineDash?(segments: number[]): void
 }
 
 export interface GridLayout {
@@ -181,6 +186,32 @@ export function renderGrid(
       ctx.lineTo(originX + cols * cellSize, py)
     }
     ctx.stroke()
+  }
+
+  // 中线（每半个粗线间隔，虚线辅助数格；与粗线重合处跳过）
+  const midEvery =
+    opt.majorEvery >= 4 && opt.majorEvery % 2 === 0 ? opt.majorEvery / 2 : 0
+  if (opt.majorMidLine && midEvery > 0) {
+    ctx.lineWidth = 2
+    ctx.strokeStyle = '#94a3b8'
+    ctx.setLineDash?.([4, 4])
+    ctx.beginPath()
+    const firstMidCol = Math.ceil(offsetCol / midEvery) * midEvery
+    for (let g = firstMidCol; g <= offsetCol + cols; g += midEvery) {
+      if (g % opt.majorEvery === 0) continue
+      const px = originX + (g - offsetCol) * cellSize
+      ctx.moveTo(px, originY)
+      ctx.lineTo(px, originY + rows * cellSize)
+    }
+    const firstMidRow = Math.ceil(offsetRow / midEvery) * midEvery
+    for (let g = firstMidRow; g <= offsetRow + rows; g += midEvery) {
+      if (g % opt.majorEvery === 0) continue
+      const py = originY + (g - offsetRow) * cellSize
+      ctx.moveTo(originX, py)
+      ctx.lineTo(originX + cols * cellSize, py)
+    }
+    ctx.stroke()
+    ctx.setLineDash?.([])
   }
 
   // 粗线（每 majorEvery 格，按全局索引定位）

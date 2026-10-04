@@ -296,7 +296,7 @@ interface ProjectSettings {
 3. ~~写 `scripts/gen-palette.mjs`，生成 `src/data/palettes/mard*.ts`~~ ✅（221 + 291 色已生成）。
 4. ~~实现 `core/color.ts`（LAB / CIEDE2000）+ 单元测试~~ ✅（18 个测试全过，含 Sharma 官方参考对）。
 5. ~~实现图片读取 → 缩放取样 → 最近色匹配（Web Worker）~~ ✅（`core/image.ts`、`core/pixelate.ts`、`core/matcher.ts`、`workers/pixelate.worker.ts`；源图只传一次，改尺寸只重算匹配）。
-6. ~~实现可打印网格图纸（画格 + 标注色号）~~ ✅（`core/grid.ts`、`GridPreview`/`GridSettings`；支持纯色/仅色号/填色+色号、网格线、行列坐标、每 N 格粗线）。
+6. ~~实现可打印网格图纸（画格 + 标注色号）~~ ✅（`core/grid.ts`、`GridPreview`/`GridSettings`；支持纯色/仅色号/填色+色号、网格线、行列坐标、每 N 格粗线 + 中线虚线）。
 7. ~~实现 PNG 导出 + 用色统计~~ ✅（`core/exporter.ts`、`ExportPanel`；PNG 支持 1/2/3x 倍率、可附带用色清单，另有清单 CSV 导出；超大网格自动降低倍率）。
 8. ~~本地自测~~ ✅（用户已验收）。
 9. （第二阶段）进阶功能：
@@ -355,6 +355,7 @@ npm run gen:icons        # 重新生成 PWA 图标（一般不用跑）
 - **PDF 中文问题**：jsPDF 内置 Helvetica 不含中文字形，PDF 内的标题/页码/表头一律用 ASCII（如 `Page 1/4`、`Cols 1-30`），不要写中文，否则乱码或报错。
 - **PDF 分页的标尺**：`planPdfTiles` 里预留了 `ruler = cellSize * 0.9`；分片渲染用 `renderGrid(..., viewport)`，行列号按全局编号。新增分页参数时记得同步两处的空间估算。
 - **PDF 用色清单与图纸同页**：`planPdfLegend`（与 `computePdfLegendLayout` 一起）负责规划清单位置——优先贴在最后一页图纸下方，只有剩余空间不够时才 `addPage` 续页；`buildPatternPdf` 的页码用 `plan.pageCount + legend.continuationPages` 作为总页数。清单样式（色块 + `id x count`、多列）与 PNG 的 `drawLegend` 保持一致，但用 `planPdfLegend`/`drawLegendBlock` 的 mm 排版。改清单尺寸时同步两处估算。
+- **网格中线**：`GridRenderOptions.majorMidLine`（默认开）在粗线间隔为偶数且 ≥4 时，在每半个间隔处（如每 10 格的 5 格）画浅色虚线，方便数格子。用 `ctx.setLineDash?.()`（`Grid2DContext` 上是可选方法，便于 mock），画完复位为 `[]`；与粗线重合的位置跳过。
 - **工程存储**：源图以 `Blob` 存 IndexedDB（不要转 base64）；设置用 `normalizeSettings(raw, defaults)` 补齐/夹紧并带 `PROJECT_VERSION`，以后加字段时保持向后兼容。`projectStore` 的 `dbPromise` 有缓存，测试用 `_resetDbForTests()` + `fake-indexeddb/auto`。跨机器/归档用 **导出/导入 `.perler.json`**（源图 base64 内嵌）。网页无法打开系统文件管理器，不要再尝试“打开工程目录”。
 - **手工编辑是覆盖层**：`core/edit.ts` 的 `applyEdits(cells, edits)` 把「索引→色号|null」叠在算法结果上；**预览/统计/导出都必须用叠加后的 `gridCells`/`gridStats`**，不要再用 `result.cells`/`result.stats`。统计用 `statsFromCells`（直接数，不再匹配）。撤销/重做以「描边」为单位（`commitStroke`/`undo`/`redo`），网格尺寸变化或换图时清空历史。
 - **PWA / 部署**：Service Worker 需 HTTPS 或 localhost；`vite-plugin-pwa` 已配 `autoUpdate` + 预缓存（含 jsPDF 分包）。产物默认 `base: '/'`，**子路径部署（如 GitHub Pages）必须改 `base`** 后重建。图标用 `npm run gen:icons` 重新生成（`scripts/gen-icons.mjs` 是纯 Node PNG 编码，不依赖第三方）。

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { GridDisplay, GridRenderOptions } from '../core/grid'
 
 const props = defineProps<{ modelValue: GridRenderOptions }>()
@@ -13,6 +14,13 @@ const DISPLAY_OPTIONS: Array<{ value: GridDisplay; label: string }> = [
   { value: 'code', label: '仅色号' },
   { value: 'both', label: '填色+色号' },
 ]
+
+// 粗线间隔为偶数且足够大时，可在中间画虚线（如每 10 格的 5 格中线）
+const midEvery = computed(() =>
+  props.modelValue.majorEvery >= 4 && props.modelValue.majorEvery % 2 === 0
+    ? props.modelValue.majorEvery / 2
+    : 0,
+)
 </script>
 
 <template>
@@ -83,6 +91,15 @@ const DISPLAY_OPTIONS: Array<{ value: GridDisplay; label: string }> = [
           <option :value="5">每 5 格</option>
           <option :value="10">每 10 格</option>
         </select>
+      </label>
+      <label v-if="midEvery > 0" class="flex items-center gap-1.5">
+        <input
+          type="checkbox"
+          :checked="modelValue.majorMidLine"
+          class="accent-indigo-500"
+          @change="patch('majorMidLine', ($event.target as HTMLInputElement).checked)"
+        />
+        {{ midEvery }} 格虚线
       </label>
     </div>
   </div>
