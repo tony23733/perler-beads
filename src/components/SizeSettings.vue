@@ -11,7 +11,7 @@ const emit = defineEmits<{
   'update:locked': [value: boolean]
 }>()
 
-const WIDTH_PRESETS = [29, 50, 58, 78]
+const WIDTH_PRESETS = [20, 30, 50, 70, 100]
 
 function clamp(v: number): number {
   if (!Number.isFinite(v)) return 1

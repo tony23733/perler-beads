@@ -43,6 +43,6 @@ watch(
 
 <template>
   <div class="overflow-auto rounded-xl border border-slate-200 bg-white p-2">
-    <canvas ref="canvasEl" class="mx-auto block h-auto max-w-full" />
+    <canvas ref="canvasEl" class="mx-auto block h-auto max-h-[28vh] max-w-full object-contain lg:max-h-none" />
   </div>
 </template>

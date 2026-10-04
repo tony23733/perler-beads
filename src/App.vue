@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from 'vue'
 import ColorStats from './components/ColorStats.vue'
+import CollapseSection from './components/CollapseSection.vue'
 import EditToolbar from './components/EditToolbar.vue'
 import ExportPanel from './components/ExportPanel.vue'
 import GridPreview from './components/GridPreview.vue'
@@ -67,6 +68,12 @@ const projectError = ref<string | null>(null)
 
 const viewMode = ref<'pixel' | 'grid'>('pixel')
 const gridOptions = ref<GridRenderOptions>({ ...DEFAULT_GRID_OPTIONS })
+
+// ---- 设置区折叠（单选展开，便于小屏幕查看预览）----
+const openSection = ref<number>(1)
+function toggleSection(n: number) {
+  openSection.value = openSection.value === n ? 0 : n
+}
 
 // ---- 手工编辑 ----
 const editMode = ref(false)
@@ -509,11 +516,10 @@ onUnmounted(() => {
     </header>
 
     <main class="mx-auto max-w-5xl px-4 py-6">
-      <div class="grid gap-6 lg:grid-cols-[320px_1fr]">
+      <div class="flex flex-col gap-6 lg:grid lg:grid-cols-[320px_1fr] lg:items-start">
         <!-- 左：设置 -->
-        <section class="space-y-5">
-          <div>
-            <h2 class="mb-2 text-sm font-semibold text-slate-700">1. 选择图片</h2>
+        <section class="order-2 space-y-5 lg:order-none lg:col-start-1 lg:row-start-1">
+          <CollapseSection title="1. 选择图片" :open="openSection === 1" @toggle="toggleSection(1)">
             <ImageUploader @select="onSelectFile" />
             <div v-if="hasSource" class="mt-3 flex items-center gap-3">
               <img
@@ -523,10 +529,9 @@ onUnmounted(() => {
               />
               <span class="truncate text-xs text-slate-500">{{ sourceName }}</span>
             </div>
-          </div>
+          </CollapseSection>
 
-          <div>
-            <h2 class="mb-2 text-sm font-semibold text-slate-700">2. 网格尺寸</h2>
+          <CollapseSection title="2. 网格尺寸" :open="openSection === 2" @toggle="toggleSection(2)">
             <SizeSettings
               :width="targetWidth"
               :height="targetHeight"
@@ -535,10 +540,9 @@ onUnmounted(() => {
               @update:height="onHeight"
               @update:locked="locked = $event"
             />
-          </div>
+          </CollapseSection>
 
-          <div>
-            <h2 class="mb-2 text-sm font-semibold text-slate-700">3. 色卡与背景</h2>
+          <CollapseSection title="3. 色卡与背景" :open="openSection === 3" @toggle="toggleSection(3)">
             <div class="space-y-3">
               <PaletteSelect v-model="paletteId" :palettes="paletteList" />
               <label class="block">
@@ -672,10 +676,9 @@ onUnmounted(() => {
                 </p>
               </div>
             </div>
-          </div>
+          </CollapseSection>
 
-          <div>
-            <h2 class="mb-2 text-sm font-semibold text-slate-700">4. 工程</h2>
+          <CollapseSection title="4. 工程" :open="openSection === 4" @toggle="toggleSection(4)">
             <ProjectPanel
               :projects="projects"
               :can-save="hasSource"
@@ -688,15 +691,19 @@ onUnmounted(() => {
             />
             <p v-if="projectMessage" class="mt-2 text-xs text-emerald-600">{{ projectMessage }}</p>
             <p v-if="projectError" class="mt-2 text-xs text-red-600">{{ projectError }}</p>
-          </div>
+          </CollapseSection>
 
           <p v-if="error" class="rounded-lg bg-red-50 px-3 py-2 text-xs text-red-600">
             {{ error }}
           </p>
         </section>
 
-        <!-- 右：预览与统计 -->
-        <section class="space-y-5">
+        <!-- 右列：移动端 display:contents 打散，让预览能参与吸顶 -->
+        <div class="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
+        <!-- 预览（窄屏置顶吸顶：调整参数时也能看到完整图） -->
+        <div
+          class="sticky top-0 z-10 order-first -mx-4 border-b border-slate-200 bg-slate-100 px-4 pb-2 pt-1 lg:static lg:order-none lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0"
+        >
           <div>
             <div class="mb-2 flex items-center justify-between">
               <div class="flex gap-1 rounded-lg bg-slate-200 p-0.5">
@@ -784,7 +791,10 @@ onUnmounted(() => {
               />
             </template>
           </div>
+        </div>
 
+        <!-- 统计 / 导出 / 页脚 -->
+        <div class="order-last space-y-5 lg:order-none">
           <ColorStats v-if="result" :stats="gridStats" :palette="palette" />
 
           <ExportPanel
@@ -800,7 +810,8 @@ onUnmounted(() => {
           <footer class="text-xs text-slate-400">
             色卡数据来源：HansBug/pindou-color-data（MIT）。色值为屏幕参考值，请以实物色卡为准。
           </footer>
-        </section>
+        </div>
+        </div>
       </div>
     </main>
   </div>

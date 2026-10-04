@@ -110,7 +110,7 @@ watch(
     :class="pickMode || editMode ? 'border-indigo-400 ring-2 ring-indigo-200' : 'border-slate-200'">
     <canvas
       ref="canvasEl"
-      class="block w-full max-w-[520px]"
+      class="block max-h-[28vh] w-full max-w-[520px] object-contain lg:max-h-none"
       :class="pickMode || editMode ? 'cursor-crosshair' : ''"
       style="image-rendering: pixelated"
       :style="{ aspectRatio: `${width} / ${height}`, touchAction: editMode ? 'none' : undefined }"
