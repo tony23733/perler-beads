@@ -7,7 +7,9 @@ import ExportPanel from './components/ExportPanel.vue'
 import GridPreview from './components/GridPreview.vue'
 import GridSettings from './components/GridSettings.vue'
 import ImageUploader from './components/ImageUploader.vue'
+import MiniPreview from './components/MiniPreview.vue'
 import PaletteSelect from './components/PaletteSelect.vue'
+import PreviewModeSwitch from './components/PreviewModeSwitch.vue'
 import PixelPreview from './components/PixelPreview.vue'
 import ProjectPanel from './components/ProjectPanel.vue'
 import SizeSettings from './components/SizeSettings.vue'
@@ -18,7 +20,7 @@ import { pixelate, setSourceImage } from './core/pixelateClient'
 import { guessBackgroundFromCorners } from './core/pixelate'
 import type { BackgroundMode } from './core/pixelate'
 import { downloadBlob } from './core/exporter'
-import type { DitherMode, RGB } from './types'
+import type { DitherMode, PreviewMode, RGB } from './types'
 import { DEFAULT_PALETTE_ID, getPalette, PALETTES } from './data/palettes'
 import { newProjectId, normalizeSettings, parseProjectFile, PROJECT_VERSION, serializeProjectFile } from './core/project'
 import type { ProjectMeta, ProjectRecord, ProjectSettingsSnapshot } from './core/project'
@@ -68,6 +70,26 @@ const projectError = ref<string | null>(null)
 
 const viewMode = ref<'pixel' | 'grid'>('pixel')
 const gridOptions = ref<GridRenderOptions>({ ...DEFAULT_GRID_OPTIONS })
+
+// ---- 小屏预览方式（吸顶 / 底部小窗 / 关闭），本地记忆 ----
+const PREVIEW_MODE_KEY = 'perler:previewMode'
+function loadPreviewMode(): PreviewMode {
+  try {
+    const v = localStorage.getItem(PREVIEW_MODE_KEY)
+    if (v === 'sticky' || v === 'float' || v === 'off') return v
+  } catch {
+    /* localStorage 不可用时忽略 */
+  }
+  return 'sticky'
+}
+const previewMode = ref<PreviewMode>(loadPreviewMode())
+watch(previewMode, (v) => {
+  try {
+    localStorage.setItem(PREVIEW_MODE_KEY, v)
+  } catch {
+    /* ignore */
+  }
+})
 
 // ---- 设置区折叠（单选展开，便于小屏幕查看预览）----
 const openSection = ref<number>(1)
@@ -518,7 +540,7 @@ onUnmounted(() => {
     <main class="mx-auto max-w-5xl px-4 py-6">
       <div class="flex flex-col gap-6 lg:grid lg:grid-cols-[320px_1fr] lg:items-start">
         <!-- 左：设置 -->
-        <section class="order-2 space-y-5 lg:order-none lg:col-start-1 lg:row-start-1">
+        <section class="space-y-5 lg:col-start-1 lg:row-start-1">
           <CollapseSection title="1. 选择图片" :open="openSection === 1" @toggle="toggleSection(1)">
             <ImageUploader @select="onSelectFile" />
             <div v-if="hasSource" class="mt-3 flex items-center gap-3">
@@ -702,7 +724,12 @@ onUnmounted(() => {
         <div class="contents lg:col-start-2 lg:row-start-1 lg:block lg:space-y-5">
         <!-- 预览（窄屏置顶吸顶：调整参数时也能看到完整图） -->
         <div
-          class="sticky top-0 z-10 order-first -mx-4 border-b border-slate-200 bg-slate-100 px-4 pb-2 pt-1 lg:static lg:order-none lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0"
+          class="lg:static lg:order-none lg:mx-0 lg:border-0 lg:bg-transparent lg:p-0"
+          :class="
+            previewMode === 'sticky'
+              ? 'sticky top-0 z-10 order-first -mx-4 border-b border-slate-200 bg-slate-100 px-4 pb-2 pt-1'
+              : ''
+          "
         >
           <div>
             <div class="mb-2 flex items-center justify-between">
@@ -731,6 +758,11 @@ onUnmounted(() => {
                   实时预览
                 </label>
               </div>
+            </div>
+
+            <div class="mb-2 flex items-center justify-between lg:hidden">
+              <span class="text-[11px] text-slate-400">预览方式（小屏）</span>
+              <PreviewModeSwitch v-model="previewMode" />
             </div>
 
             <div
@@ -810,9 +842,32 @@ onUnmounted(() => {
           <footer class="text-xs text-slate-400">
             色卡数据来源：HansBug/pindou-color-data（MIT）。色值为屏幕参考值，请以实物色卡为准。
           </footer>
+
+          <div
+            v-if="previewMode === 'float' && result"
+            class="h-[24vh] lg:hidden"
+            aria-hidden="true"
+          ></div>
         </div>
         </div>
       </div>
     </main>
+
+    <!-- 小屏底部预览小窗 -->
+    <div
+      v-if="previewMode === 'float' && result"
+      class="fixed inset-x-3 bottom-3 z-30 rounded-xl border border-slate-200 bg-white/95 p-2 shadow-lg backdrop-blur lg:hidden"
+    >
+      <div class="mb-1.5 flex items-center justify-between gap-2">
+        <span class="shrink-0 text-[11px] text-slate-400">预览小窗</span>
+        <PreviewModeSwitch v-model="previewMode" />
+      </div>
+      <MiniPreview
+        :cells="gridCells"
+        :width="result.width"
+        :height="result.height"
+        :palette="palette"
+      />
+    </div>
   </div>
 </template>

@@ -6,7 +6,9 @@ import { describe, expect, it } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { nextTick } from 'vue'
 import GridPreview from '../src/components/GridPreview.vue'
+import MiniPreview from '../src/components/MiniPreview.vue'
 import PixelPreview from '../src/components/PixelPreview.vue'
+import PreviewModeSwitch from '../src/components/PreviewModeSwitch.vue'
 import { DEFAULT_GRID_OPTIONS } from '../src/core/grid'
 import { MARD_221 } from '../src/data/palettes'
 
@@ -67,5 +69,30 @@ describe('GridPreview', () => {
     await wrapper.setProps({ options: { ...DEFAULT_GRID_OPTIONS, cellSize: 10 } })
     await nextTick()
     expect(canvasOf(wrapper).width).toBe(Math.max(20, Math.round(10 * 0.9)) + 2 * 10)
+  })
+})
+
+describe('PreviewModeSwitch', () => {
+  it('渲染三个选项，点击后回传对应模式', async () => {
+    const wrapper = mount(PreviewModeSwitch, { props: { modelValue: 'sticky' } })
+    expect(wrapper.findAll('button').map((b) => b.text())).toEqual(['吸顶', '小窗', '关闭'])
+
+    await wrapper.findAll('button')[1].trigger('click')
+    expect(wrapper.emitted('update:modelValue')?.[0]).toEqual(['float'])
+  })
+})
+
+describe('MiniPreview', () => {
+  it('挂载时按网格尺寸初始化画布', () => {
+    const wrapper = mount(MiniPreview, {
+      props: {
+        cells: ['A1', null, 'A2', 'A1'],
+        width: 2,
+        height: 2,
+        palette: MARD_221,
+      },
+    })
+    expect(canvasOf(wrapper).width).toBe(2)
+    expect(canvasOf(wrapper).height).toBe(2)
   })
 })

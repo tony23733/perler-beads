@@ -62,3 +62,6 @@ export interface ProjectSettings {
   minCoverage?: number
   paletteId: string
 }
+
+/** 小屏（<lg）下预览的展示方式 */
+export type PreviewMode = 'sticky' | 'float' | 'off'
