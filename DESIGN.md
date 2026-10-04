@@ -87,7 +87,7 @@ npm run preview    # 本地预览打包结果
   - 「透明背景」：仅对自带 alpha 通道的图片（抠好的 PNG）有意义（按平均 alpha 低于阈值判空）；对不透明照片与「保留背景」完全相同，界面会在无 alpha 时禁用并提示。
   - 「按颜色去除」：在像素预览里点选背景色、自动取四角、容差调节，外加**边缘阈值**（前景占比低于该值的格子视为背景，清掉零星残留）；在**源像素级**剔除背景后再做区域平均，避免边缘混色；去掉的格子不放豆子、也不参与限色与统计。
 
-- ✅ **分页 A4 PDF 导出**：把整张网格按每格 N mm 切页（滑块 2–16mm），自动或手动选择纵向/横向（默认选页数最少的方向）；每页带标题、全局行列范围、页码、四角拼接定位角标与页脚；可选附带用色清单页。分片渲染复用 `renderGrid` 的**视口（viewport）**能力，行列坐标按全局编号。PDF 文案用 ASCII（jsPDF 内置字体不含中文）。
+- ✅ **分页 A4 PDF 导出**：把整张网格按每格 N mm 切页（滑块 2–16mm），自动或手动选择纵向/横向（默认选页数最少的方向）；每页带标题、全局行列范围、页码、四角拼接定位角标与页脚；可选附带用色清单（与 PNG 一致：接在**最后一页图纸下方同页**，只有放不下时才续到新页，PDF 内页码此时会统计全部页数）。分片渲染复用 `renderGrid` 的**视口（viewport）**能力，行列坐标按全局编号。PDF 文案用 ASCII（jsPDF 内置字体不含中文）。
 - ✅ **工程保存 / 加载**：把全部设置 + 源图保存到 IndexedDB（源图以 Blob 存，无需 base64）。可命名保存（同名覆盖）、列表加载、删除；另有**导出/导入工程文件**（`.perler.json`，源图 base64 内嵌），可存到任意文件夹。设置带 `PROJECT_VERSION` 与 `normalizeSettings()` 容错，向后兼容。纯本地，无后端。
   - 注：IndexedDB 是**浏览器内部数据库**（在浏览器配置目录里，不是用户可浏览的普通文件），网页无法打开系统文件管理器；需要“文件”就用导出/导入。
 - ✅ **手工编辑像素 + 撤销/重做**：编辑模式支持**涂色 / 吸管 / 擦除**，在像素预览上点击/拖动修改；手工编辑作为**覆盖层**叠在算法结果上，预览/统计/导出统一用叠加后的网格。撤销/重做按「描边」为单位（命令栈），支持 Ctrl+Z / Ctrl+Shift+Z，编辑会随工程保存/加载。
@@ -304,7 +304,7 @@ interface ProjectSettings {
    - ~~抖动~~ ✅
    - ~~网格坐标标注~~ ✅（随网格图纸完成）
    - ~~背景处理~~ ✅（保留 / 透明 / 按颜色去除；源像素级去背景 + 预览拾色 + 自动取四角 + 容差 + 边缘阈值）
-   - ~~分页 A4 PDF~~ ✅（`core/pdf.ts` + `ExportPanel`；每格 mm 连续可调，自动纵向/横向，页码 + 全局行列范围 + 四角拼接角标，可选清单页；jsPDF 动态 import 代码分包）
+   - ~~分页 A4 PDF~~ ✅（`core/pdf.ts` + `ExportPanel`；每格 mm 连续可调，自动纵向/横向，页码 + 全局行列范围 + 四角拼接角标，可选清单与图纸同页；jsPDF 动态 import 代码分包）
    - ~~保存/加载工程~~ ✅（`core/project.ts` + `core/projectStore.ts` + `ProjectPanel`；IndexedDB 存源图 Blob，设置版本化 + 容错，同名覆盖；支持导出/导入 `.perler.json` 工程文件）
    - ~~手工编辑像素 + 撤销/重做~~ ✅（`core/edit.ts` + `EditToolbar` + PixelPreview 指针事件；涂色/吸管/擦除，描边为撤销单位，Ctrl+Z/Ctrl+Shift+Z，编辑随工程保存）
    - **接入 PWA** ← 下一步
@@ -354,6 +354,7 @@ npm run gen:icons        # 重新生成 PWA 图标（一般不用跑）
 - **实时控件与合并策略**：容差 / 边缘阈值 / 抖动强度默认走 `requestRun()` 立即触发（拖动实时刷新），可通过预览区右上角的「实时预览」开关关闭，关闭后改走 120ms 防抖。尺寸 / 色卡 / 模式等始终用 `scheduleRun()`。`run()` 内部用 `running`/`queued` 保证同一时刻只跑一个任务，结束后再用**最新**参数补跑一次，因此拖动滑块不会堆积请求（`busy` 会在队列排空后才消失）。不要改回单纯的 `watch` 防抖，否则又会变成「停下来才更新」。
 - **PDF 中文问题**：jsPDF 内置 Helvetica 不含中文字形，PDF 内的标题/页码/表头一律用 ASCII（如 `Page 1/4`、`Cols 1-30`），不要写中文，否则乱码或报错。
 - **PDF 分页的标尺**：`planPdfTiles` 里预留了 `ruler = cellSize * 0.9`；分片渲染用 `renderGrid(..., viewport)`，行列号按全局编号。新增分页参数时记得同步两处的空间估算。
+- **PDF 用色清单与图纸同页**：`planPdfLegend`（与 `computePdfLegendLayout` 一起）负责规划清单位置——优先贴在最后一页图纸下方，只有剩余空间不够时才 `addPage` 续页；`buildPatternPdf` 的页码用 `plan.pageCount + legend.continuationPages` 作为总页数。清单样式（色块 + `id x count`、多列）与 PNG 的 `drawLegend` 保持一致，但用 `planPdfLegend`/`drawLegendBlock` 的 mm 排版。改清单尺寸时同步两处估算。
 - **工程存储**：源图以 `Blob` 存 IndexedDB（不要转 base64）；设置用 `normalizeSettings(raw, defaults)` 补齐/夹紧并带 `PROJECT_VERSION`，以后加字段时保持向后兼容。`projectStore` 的 `dbPromise` 有缓存，测试用 `_resetDbForTests()` + `fake-indexeddb/auto`。跨机器/归档用 **导出/导入 `.perler.json`**（源图 base64 内嵌）。网页无法打开系统文件管理器，不要再尝试“打开工程目录”。
 - **手工编辑是覆盖层**：`core/edit.ts` 的 `applyEdits(cells, edits)` 把「索引→色号|null」叠在算法结果上；**预览/统计/导出都必须用叠加后的 `gridCells`/`gridStats`**，不要再用 `result.cells`/`result.stats`。统计用 `statsFromCells`（直接数，不再匹配）。撤销/重做以「描边」为单位（`commitStroke`/`undo`/`redo`），网格尺寸变化或换图时清空历史。
 - **PWA / 部署**：Service Worker 需 HTTPS 或 localhost；`vite-plugin-pwa` 已配 `autoUpdate` + 预缓存（含 jsPDF 分包）。产物默认 `base: '/'`，**子路径部署（如 GitHub Pages）必须改 `base`** 后重建。图标用 `npm run gen:icons` 重新生成（`scripts/gen-icons.mjs` 是纯 Node PNG 编码，不依赖第三方）。

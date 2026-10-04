@@ -23,6 +23,8 @@ const error = ref<string | null>(null)
 
 const SCALE_OPTIONS = [1, 2, 3]
 
+const tab = ref<'image' | 'pdf'>('image')
+
 async function onExportPng() {
   busy.value = true
   message.value = null
@@ -109,7 +111,26 @@ const maxScale = () =>
   <div class="rounded-xl border border-slate-200 bg-white p-4">
     <h3 class="mb-3 text-sm font-semibold text-slate-700">导出</h3>
 
-    <div class="space-y-3">
+    <div class="mb-3 flex gap-1 rounded-lg bg-slate-100 p-1">
+      <button
+        type="button"
+        class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition"
+        :class="tab === 'image' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+        @click="tab = 'image'"
+      >
+        图片 / 清单
+      </button>
+      <button
+        type="button"
+        class="flex-1 rounded-md px-2 py-1.5 text-xs font-medium transition"
+        :class="tab === 'pdf' ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-500 hover:text-slate-700'"
+        @click="tab = 'pdf'"
+      >
+        A4 图纸 PDF
+      </button>
+    </div>
+
+    <div v-show="tab === 'image'" class="space-y-3">
       <div>
         <span class="mb-1 block text-xs text-slate-500">清晰度</span>
         <div class="flex gap-2">
@@ -150,58 +171,56 @@ const maxScale = () =>
         </button>
       </div>
 
-      <p v-if="message" class="text-xs text-emerald-600">{{ message }}</p>
-      <p v-if="error" class="text-xs text-red-600">{{ error }}</p>
-
-      <div class="border-t border-slate-200 pt-3">
-        <span class="mb-2 block text-xs font-medium text-slate-600">A4 分页 PDF</span>
-        <div class="space-y-2">
-          <label class="block">
-            <span class="mb-1 flex items-center justify-between text-xs text-slate-500">
-              <span>每格打印边长</span>
-              <span>{{ pdfCellSize }} mm</span>
-            </span>
-            <input
-              type="range"
-              min="2"
-              max="16"
-              step="1"
-              :value="pdfCellSize"
-              class="w-full accent-indigo-500"
-              @input="pdfCellSize = Number(($event.target as HTMLInputElement).value)"
-            />
-            <span class="mt-1 block text-[11px] text-slate-400">
-              每格越小，每页放得越多、总页数越少（屏幕预览的「格子大小」只影响显示大小，与打印无关）
-            </span>
-          </label>
-          <label class="block">
-            <span class="mb-1 block text-xs text-slate-500">纸张方向</span>
-            <select
-              v-model="pdfOrientation"
-              class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-indigo-400 focus:outline-none"
-            >
-              <option value="auto">自动（页数最少）</option>
-              <option value="portrait">纵向</option>
-              <option value="landscape">横向</option>
-            </select>
-          </label>
-          <label class="flex items-center gap-1.5 text-xs text-slate-600">
-            <input v-model="pdfIncludeLegend" type="checkbox" class="accent-indigo-500" />
-            附带用色清单页
-          </label>
-          <p class="text-xs text-slate-400">
-            约 {{ pdfPlan.pageCount }} 页图纸 · 每页 {{ pdfPlan.colsPerPage }}×{{ pdfPlan.rowsPerPage }} 颗 · {{ pdfPlan.orientation === 'portrait' ? '纵向' : '横向' }}
-          </p>
-          <button
-            type="button"
-            class="w-full rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
-            :disabled="pdfBusy"
-            @click="onExportPdf"
-          >
-            {{ pdfBusy ? '生成中…' : '导出 A4 PDF' }}
-          </button>
-        </div>
-      </div>
     </div>
+
+    <div v-show="tab === 'pdf'" class="space-y-2">
+      <label class="block">
+        <span class="mb-1 flex items-center justify-between text-xs text-slate-500">
+          <span>每格打印边长</span>
+          <span>{{ pdfCellSize }} mm</span>
+        </span>
+        <input
+          type="range"
+          min="2"
+          max="16"
+          step="1"
+          :value="pdfCellSize"
+          class="w-full accent-indigo-500"
+          @input="pdfCellSize = Number(($event.target as HTMLInputElement).value)"
+        />
+        <span class="mt-1 block text-[11px] text-slate-400">
+          每格越小，每页放得越多、总页数越少（屏幕预览的「格子大小」只影响显示大小，与打印无关）
+        </span>
+      </label>
+      <label class="block">
+        <span class="mb-1 block text-xs text-slate-500">纸张方向</span>
+        <select
+          v-model="pdfOrientation"
+          class="w-full rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs focus:border-indigo-400 focus:outline-none"
+        >
+          <option value="auto">自动（页数最少）</option>
+          <option value="portrait">纵向</option>
+          <option value="landscape">横向</option>
+        </select>
+      </label>
+      <label class="flex items-center gap-1.5 text-xs text-slate-600">
+        <input v-model="pdfIncludeLegend" type="checkbox" class="accent-indigo-500" />
+        附带用色清单（接在图纸后）
+      </label>
+      <p class="text-xs text-slate-400">
+        约 {{ pdfPlan.pageCount }} 页图纸 · 每页 {{ pdfPlan.colsPerPage }}×{{ pdfPlan.rowsPerPage }} 颗 · {{ pdfPlan.orientation === 'portrait' ? '纵向' : '横向' }}
+      </p>
+      <button
+        type="button"
+        class="w-full rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-white transition hover:bg-slate-700 disabled:opacity-50"
+        :disabled="pdfBusy"
+        @click="onExportPdf"
+      >
+        {{ pdfBusy ? '生成中…' : '导出 A4 PDF' }}
+      </button>
+    </div>
+
+    <p v-if="message" class="mt-3 text-xs text-emerald-600">{{ message }}</p>
+    <p v-if="error" class="mt-3 text-xs text-red-600">{{ error }}</p>
   </div>
 </template>

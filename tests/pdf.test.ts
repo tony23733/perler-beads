@@ -90,18 +90,30 @@ describe('buildPatternPdf', () => {
     heightMm: tile.rows * 6,
   })
 
-  it('生成合法 PDF，页数含用色清单页', async () => {
+  it('清单与最后一页图纸同页，不单独分页', async () => {
     const grid = solidGrid(70, 60)
     const { doc, result } = await buildPatternPdf(grid, MARD_221, stats, gridOptions, {}, renderTile)
 
     // 纵向：70 列 → 3 页/行；60 行 → 2 页/列 → 6 页图纸
     expect(result.plan.pageCount).toBe(6)
-    expect(result.legendPages).toBe(1)
-    expect(result.pageCount).toBe(7)
-    expect(doc.getNumberOfPages()).toBe(7)
+    // 最后一页只剩 18 行，下方空间足够放下 3 色清单
+    expect(result.legendPages).toBe(0)
+    expect(result.pageCount).toBe(6)
+    expect(doc.getNumberOfPages()).toBe(6)
 
     const bytes = new Uint8Array(doc.output('arraybuffer'))
     expect(String.fromCharCode(...bytes.slice(0, 5))).toBe('%PDF-')
+  })
+
+  it('最后一页放不下清单时才续页', async () => {
+    // 20×42 恰好占满一页，图纸下方没有空间放清单
+    const grid = solidGrid(20, 42)
+    const many: MatchStats[] = Array.from({ length: 200 }, (_, i) => ({ id: `A${i}`, count: 1 }))
+    const { doc, result } = await buildPatternPdf(grid, MARD_221, many, gridOptions, {}, renderTile)
+    expect(result.plan.pageCount).toBe(1)
+    expect(result.legendPages).toBe(2)
+    expect(result.pageCount).toBe(3)
+    expect(doc.getNumberOfPages()).toBe(3)
   })
 
   it('关闭清单后不额外加页', async () => {
