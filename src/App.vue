@@ -13,6 +13,7 @@ import PreviewModeSwitch from './components/PreviewModeSwitch.vue'
 import PixelPreview from './components/PixelPreview.vue'
 import ProjectPanel from './components/ProjectPanel.vue'
 import SizeSettings from './components/SizeSettings.vue'
+import UpdateBanner from './components/UpdateBanner.vue'
 import { DEFAULT_GRID_OPTIONS } from './core/grid'
 import type { GridRenderOptions } from './core/grid'
 import { hasTransparency, loadImageData } from './core/image'
@@ -28,7 +29,31 @@ import { applyEdits, commitStroke, createHistory, deserializeEdits, redo, serial
 import type { EditChange, EditStroke, HistoryState } from './core/edit'
 import { statsFromCells } from './core/matcher'
 import { deleteProject, listProjects, loadProject, saveProject } from './core/projectStore'
+import { checkForUpdate, needRefresh } from './pwa'
 import type { PixelateResponse } from './workers/pixelate.worker'
+
+/** 构建版本号，见 vite.config.ts 的 __APP_VERSION__ */
+const appVersion = __APP_VERSION__
+const bannerDismissed = ref(false)
+const checkingUpdate = ref(false)
+const checkMessage = ref('')
+
+async function onCheckUpdate() {
+  if (checkingUpdate.value) return
+  checkingUpdate.value = true
+  checkMessage.value = ''
+  const ok = await checkForUpdate()
+  window.setTimeout(() => {
+    checkingUpdate.value = false
+    if (!ok) checkMessage.value = '检查失败，请检查网络'
+    else if (!needRefresh.value) checkMessage.value = '已是最新版本'
+  }, 2000)
+}
+
+// 手动检查发现新版本后，把被「稍后」关掉的提示条重新打开
+watch(needRefresh, (v) => {
+  if (v) bannerDismissed.value = false
+})
 
 const DEFAULT_LONG_SIDE = 50
 const MAX_SIDE = 300
@@ -841,6 +866,18 @@ onUnmounted(() => {
 
           <footer class="text-xs text-slate-400">
             色卡数据来源：HansBug/pindou-color-data（MIT）。色值为屏幕参考值，请以实物色卡为准。
+            <div class="mt-1.5 flex items-center gap-2">
+              <span>版本 {{ appVersion }}</span>
+              <button
+                type="button"
+                class="rounded px-1.5 py-0.5 text-slate-400 underline decoration-dotted transition hover:text-slate-600 disabled:opacity-50"
+                :disabled="checkingUpdate"
+                @click="onCheckUpdate"
+              >
+                {{ checkingUpdate ? '检查中…' : '检查更新' }}
+              </button>
+              <span v-if="checkMessage" class="text-slate-400">{{ checkMessage }}</span>
+            </div>
           </footer>
 
           <div
@@ -869,5 +906,8 @@ onUnmounted(() => {
         :palette="palette"
       />
     </div>
+
+    <!-- 新版本提示（用户点刷新才切换，避免丢掉内存里的作图状态） -->
+    <UpdateBanner v-model:dismissed="bannerDismissed" />
   </div>
 </template>
